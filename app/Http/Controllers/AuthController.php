@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\TelegramAuthService;
+use App\Support\PhoneNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,11 +34,20 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $field = filter_var($credentials['login'], FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+        $rawLogin = trim($credentials['login']);
+        $attemptCredentials = ['password' => $credentials['password'], 'is_active' => true];
 
-        if (! Auth::attempt([$field => $credentials['login'], 'password' => $credentials['password'], 'is_active' => true], true)) {
+        if (PhoneNormalizer::looksLikePhone($rawLogin)) {
+            $attemptCredentials['phone'] = PhoneNormalizer::normalize($rawLogin);
+        } elseif (filter_var($rawLogin, FILTER_VALIDATE_EMAIL)) {
+            $attemptCredentials['email'] = $rawLogin;
+        } else {
+            $attemptCredentials['username'] = $rawLogin;
+        }
+
+        if (! Auth::attempt($attemptCredentials, true)) {
             return back()->withErrors([
-                'login' => __('Login yoki parol noto\'g\'ri.'),
+                'login' => __('Telefon raqami, login yoki parol noto\'g\'ri.'),
             ]);
         }
 
@@ -74,6 +84,47 @@ class AuthController extends Controller
         Auth::login($user, true);
         $request->session()->regenerate();
         ActivityLogger::log('telegram_login', 'user', $user->id);
+
+        return response()->json([
+            'ok' => true,
+            'redirect' => $this->homeRouteFor($user),
+        ]);
+    }
+
+    public function telegramPhoneAuth(Request $request, TelegramAuthService $telegramAuth): JsonResponse
+    {
+        $data = $request->validate([
+            'initData' => ['required', 'string'],
+            'contactResponse' => ['required', 'string'],
+        ]);
+
+        try {
+            $tgPayload = $telegramAuth->verifyInitData($data['initData']);
+            $phone = $telegramAuth->verifyContactResponse($data['contactResponse'], $tgPayload['telegram_id']);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 401);
+        }
+
+        $user = User::where('phone', $phone)->where('is_active', true)->first();
+        if (! $user) {
+            return response()->json([
+                'message' => 'Bu telefon raqami tizimda ro\'yxatdan o\'tmagan. Administratorga murojaat qiling.',
+                'not_registered' => true,
+            ], 404);
+        }
+
+        $existingTg = User::where('telegram_id', $tgPayload['telegram_id'])
+            ->where('id', '!=', $user->id)
+            ->exists();
+
+        if ($existingTg) {
+            return response()->json(['message' => 'Bu Telegram akkaunti boshqa foydalanuvchiga bog\'langan.'], 422);
+        }
+
+        $user->update(['telegram_id' => $tgPayload['telegram_id']]);
+        Auth::login($user, true);
+        $request->session()->regenerate();
+        ActivityLogger::log('telegram_phone_login', 'user', $user->id, null, ['phone' => $phone]);
 
         return response()->json([
             'ok' => true,

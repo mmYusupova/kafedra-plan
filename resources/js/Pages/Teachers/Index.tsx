@@ -101,12 +101,16 @@ export default function TeachersIndex({
             {showModal && isStaff && (
                 <form onSubmit={submitCreate} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
                     <input required placeholder={t('teachers.fullName')} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-                    <input required placeholder={t('teachers.username')} value={form.data.username} onChange={(e) => form.setData('username', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                    <div>
+                        <input required type="tel" placeholder={t('admin.phone')} value={form.data.phone} onChange={(e) => form.setData('phone', e.target.value)} className="w-full px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                        {form.errors.phone && <p className="text-xs text-rose-600 mt-1">{form.errors.phone}</p>}
+                    </div>
+                    <input required type="password" placeholder={t('admin.password')} value={form.data.password} onChange={(e) => form.setData('password', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                    <input placeholder={t('admin.username')} value={form.data.username} onChange={(e) => form.setData('username', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
                     <input type="email" placeholder={t('teachers.email')} value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-                    <input placeholder={t('teachers.phone')} value={form.data.phone} onChange={(e) => form.setData('phone', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
                     <input required placeholder={t('teachers.position')} value={form.data.position} onChange={(e) => form.setData('position', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
                     <input placeholder={t('teachers.degree')} value={form.data.academic_degree} onChange={(e) => form.setData('academic_degree', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-                    <input placeholder={t('teachers.specialization')} value={form.data.specialization} onChange={(e) => form.setData('specialization', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm md:col-span-2" />
+                    <input placeholder={t('teachers.specialization')} value={form.data.specialization} onChange={(e) => form.setData('specialization', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
                     <button type="submit" disabled={form.processing} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium">
                         {t('common.save')}
                     </button>

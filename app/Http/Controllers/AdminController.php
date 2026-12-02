@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Support\PhoneNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -65,11 +66,13 @@ class AdminController extends Controller
 
     public function storeUser(Request $request): RedirectResponse
     {
+        PhoneNormalizer::mergeIntoRequest($request);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'max:64', 'unique:users,username'],
+            'username' => ['nullable', 'string', 'max:64', 'unique:users,username'],
             'email' => ['nullable', 'email', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:32'],
+            'phone' => ['required', 'string', 'regex:/^\+\d{9,15}$/', 'unique:users,phone'],
             'telegram_id' => ['nullable', 'integer', 'unique:users,telegram_id'],
             'role' => ['required', Rule::in(User::ROLES)],
             'department_id' => ['required', 'exists:departments,id'],
@@ -85,9 +88,9 @@ class AdminController extends Controller
         DB::transaction(function () use ($data) {
             $user = User::create([
                 'name' => $data['name'],
-                'username' => $data['username'],
+                'username' => PhoneNormalizer::resolveUsername($data['username'] ?? null, $data['phone'], $data['name']),
                 'email' => $data['email'] ?? null,
-                'phone' => $data['phone'] ?? null,
+                'phone' => $data['phone'],
                 'telegram_id' => $data['telegram_id'] ?? null,
                 'role' => $data['role'],
                 'department_id' => $data['department_id'],
@@ -119,10 +122,12 @@ class AdminController extends Controller
 
     public function updateUser(Request $request, User $user): RedirectResponse
     {
+        PhoneNormalizer::mergeIntoRequest($request);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['nullable', 'email', Rule::unique('users', 'email')->ignore($user->id)],
-            'phone' => ['nullable', 'string', 'max:32'],
+            'phone' => ['nullable', 'string', 'regex:/^\+\d{9,15}$/', Rule::unique('users', 'phone')->ignore($user->id)],
             'telegram_id' => ['nullable', 'integer', Rule::unique('users', 'telegram_id')->ignore($user->id)],
             'role' => ['required', Rule::in(User::ROLES)],
             'department_id' => ['required', 'exists:departments,id'],

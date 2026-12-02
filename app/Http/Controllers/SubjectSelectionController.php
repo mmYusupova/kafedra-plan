@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\ExcelReportService;
 use App\Services\NotificationService;
+use App\Support\PhoneNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -140,10 +141,13 @@ class SubjectSelectionController extends Controller
         $user = $request->user();
         Gate::authorize('manage', SubjectChoiceGroup::class);
 
+        PhoneNormalizer::mergeIntoRequest($request);
+
         $data = $request->validate([
             'department_id' => ['nullable', 'exists:departments,id'],
             'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'max:64', 'unique:users,username'],
+            'username' => ['nullable', 'string', 'max:64', 'unique:users,username'],
+            'phone' => ['required', 'string', 'regex:/^\+\d{9,15}$/', 'unique:users,phone'],
             'student_code' => ['required', 'string', 'max:64', 'unique:students,student_code'],
             'course' => ['required', 'integer', 'min:1', 'max:6'],
             'group_name' => ['required', 'string', 'max:64'],
@@ -155,7 +159,8 @@ class SubjectSelectionController extends Controller
         DB::transaction(function () use ($data, $departmentId) {
             $newUser = User::create([
                 'name' => $data['name'],
-                'username' => $data['username'],
+                'username' => PhoneNormalizer::resolveUsername($data['username'] ?? null, $data['phone'], $data['name']),
+                'phone' => $data['phone'],
                 'role' => User::ROLE_STUDENT,
                 'department_id' => $departmentId,
                 'password' => Hash::make($data['password']),
@@ -206,9 +211,16 @@ class SubjectSelectionController extends Controller
                     $username .= '_'.rand(10, 99);
                 }
 
+                $rawPhone = $row['phone'] ?? $row['telefon'] ?? null;
+                $phone = $rawPhone !== null ? PhoneNormalizer::normalize((string) $rawPhone) : null;
+                if ($phone !== null && User::where('phone', $phone)->exists()) {
+                    $phone = null;
+                }
+
                 $newUser = User::create([
                     'name' => $name,
                     'username' => $username,
+                    'phone' => $phone,
                     'role' => User::ROLE_STUDENT,
                     'department_id' => $departmentId,
                     'password' => Hash::make($code),

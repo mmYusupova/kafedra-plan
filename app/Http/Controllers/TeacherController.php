@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Support\PhoneNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -74,11 +75,13 @@ class TeacherController extends Controller
             abort(403);
         }
 
+        PhoneNormalizer::mergeIntoRequest($request);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'max:64', 'unique:users,username'],
+            'username' => ['nullable', 'string', 'max:64', 'unique:users,username'],
             'email' => ['nullable', 'email', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:32'],
+            'phone' => ['required', 'string', 'regex:/^\+\d{9,15}$/', 'unique:users,phone'],
             'department_id' => ['nullable', 'exists:departments,id'],
             'position' => ['required', 'string', 'max:255'],
             'academic_degree' => ['nullable', 'string', 'max:128'],
@@ -93,9 +96,9 @@ class TeacherController extends Controller
         DB::transaction(function () use ($data, $departmentId) {
             $newUser = User::create([
                 'name' => $data['name'],
-                'username' => $data['username'],
+                'username' => PhoneNormalizer::resolveUsername($data['username'] ?? null, $data['phone'], $data['name']),
                 'email' => $data['email'] ?? null,
-                'phone' => $data['phone'] ?? null,
+                'phone' => $data['phone'],
                 'role' => User::ROLE_TEACHER,
                 'department_id' => $departmentId,
                 'password' => Hash::make($data['password']),
@@ -125,10 +128,12 @@ class TeacherController extends Controller
             abort(403);
         }
 
+        PhoneNormalizer::mergeIntoRequest($request);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['nullable', 'email', Rule::unique('users', 'email')->ignore($teacher->user_id)],
-            'phone' => ['nullable', 'string', 'max:32'],
+            'phone' => ['nullable', 'string', 'regex:/^\+\d{9,15}$/', Rule::unique('users', 'phone')->ignore($teacher->user_id)],
             'position' => ['required', 'string', 'max:255'],
             'academic_degree' => ['nullable', 'string', 'max:128'],
             'academic_title' => ['nullable', 'string', 'max:128'],

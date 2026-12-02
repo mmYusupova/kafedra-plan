@@ -1,4 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+export interface TelegramContactEvent {
+    status: string;
+    response?: string;
+    responseUnsafe?: {
+        contact?: {
+            phone_number?: string;
+            user_id?: number;
+        };
+    };
+}
 
 interface TelegramWebApp {
     initData: string;
@@ -8,6 +19,7 @@ interface TelegramWebApp {
     colorScheme?: 'light' | 'dark';
     ready: () => void;
     expand: () => void;
+    requestContact?: (callback?: (sent: boolean, event?: TelegramContactEvent) => void) => void;
     BackButton?: {
         show: () => void;
         hide: () => void;
@@ -39,10 +51,26 @@ export function useTelegram() {
         }
     }, []);
 
+    const requestContact = useCallback(
+        () =>
+            new Promise<{ sent: boolean; event?: TelegramContactEvent }>((resolve, reject) => {
+                if (!webApp?.requestContact) {
+                    reject(new Error('requestContact is unavailable'));
+                    return;
+                }
+                webApp.requestContact((sent, event) => {
+                    resolve({ sent: Boolean(sent), event });
+                });
+            }),
+        [webApp],
+    );
+
     return {
         webApp,
         isTelegram: Boolean(webApp?.initData),
         initData: webApp?.initData ?? '',
         tgUser: webApp?.initDataUnsafe?.user ?? null,
+        canRequestContact: Boolean(webApp?.requestContact),
+        requestContact,
     };
 }

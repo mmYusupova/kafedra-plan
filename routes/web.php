@@ -24,6 +24,7 @@ Route::get('/', fn () => redirect()->route('login'));
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 Route::post('/auth/telegram', [AuthController::class, 'telegramAuth'])->name('auth.telegram');
+Route::post('/auth/telegram-phone', [AuthController::class, 'telegramPhoneAuth'])->name('auth.telegram-phone');
 Route::post('/telegram/webhook', [TelegramBotController::class, 'webhook'])->name('telegram.webhook');
 Route::post('/locale', [AuthController::class, 'updateLocale'])->name('locale.update');
 

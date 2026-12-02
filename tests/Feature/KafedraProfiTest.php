@@ -524,4 +524,175 @@ class KafedraProfiTest extends TestCase
 
         $this->assertTrue(Hash::check('newpass123', $ctx['studentUser1']->fresh()->password));
     }
+
+    private function signTelegramPayload(array $params, string $botToken = 'test_bot_token_123'): string
+    {
+        ksort($params);
+        $checkString = collect($params)->map(fn ($v, $k) => "{$k}={$v}")->implode("\n");
+        $secretKey = hash_hmac('sha256', $botToken, 'WebAppData', true);
+        $params['hash'] = bin2hex(hash_hmac('sha256', $checkString, $secretKey, true));
+
+        return http_build_query($params);
+    }
+
+    public function test_phone_and_password_login_normalizes_number_formats(): void
+    {
+        $ctx = $this->seedCore();
+
+        $user = User::create([
+            'name' => 'Phone User',
+            'username' => 'phone_user',
+            'phone' => '+998901234567',
+            'role' => User::ROLE_TEACHER,
+            'department_id' => $ctx['deptA']->id,
+            'password' => Hash::make('secret123'),
+        ]);
+
+        foreach (['901234567', '+998 90 123-45-67', '998901234567'] as $variant) {
+            $this->post('/login', [
+                'login' => $variant,
+                'password' => 'secret123',
+            ])->assertRedirect('/dashboard');
+            $this->assertAuthenticatedAs($user);
+            $this->post('/logout');
+            $this->assertGuest();
+        }
+
+        $this->post('/login', [
+            'login' => '+998901234567',
+            'password' => 'wrongpass',
+        ])->assertSessionHasErrors('login');
+        $this->assertGuest();
+    }
+
+    public function test_admin_can_create_user_with_phone_only_without_username(): void
+    {
+        $ctx = $this->seedCore();
+        $admin = User::create([
+            'name' => 'Sys Admin',
+            'username' => 'sysadmin_test',
+            'phone' => '+998909990001',
+            'role' => User::ROLE_ADMIN,
+            'department_id' => $ctx['deptA']->id,
+            'password' => Hash::make('password'),
+        ]);
+
+        $this->actingAs($admin)->post('/admin/users', [
+            'name' => 'Yangi Ustoz',
+            'phone' => '90 555 44 33',
+            'role' => User::ROLE_TEACHER,
+            'department_id' => $ctx['deptA']->id,
+            'preferred_lang' => 'uz',
+            'password' => 'pass1234',
+        ])->assertRedirect();
+
+        $created = User::where('phone', '+998905554433')->first();
+        $this->assertNotNull($created);
+        $this->assertNotEmpty($created->username);
+        $this->assertDatabaseHas('teachers', ['user_id' => $created->id]);
+    }
+
+    public function test_telegram_mini_app_share_phone_links_and_logs_in_without_password(): void
+    {
+        $ctx = $this->seedCore();
+        config(['services.telegram.bot_token' => 'test_bot_token_123']);
+
+        $user = User::create([
+            'name' => 'TMA Phone User',
+            'username' => 'tma_phone_user',
+            'phone' => '+998907778899',
+            'telegram_id' => null,
+            'role' => User::ROLE_TEACHER,
+            'department_id' => $ctx['deptA']->id,
+            'password' => Hash::make('password'),
+        ]);
+
+        $initData = $this->signTelegramPayload([
+            'auth_date' => (string) time(),
+            'query_id' => 'AAHdF6IQAAAAAN0XohDhrOrc',
+            'user' => json_encode(['id' => 999001, 'first_name' => 'TMA']),
+        ]);
+
+        // Mismatched contact.user_id must be rejected
+        $foreignContact = $this->signTelegramPayload([
+            'auth_date' => (string) time(),
+            'contact' => json_encode(['phone_number' => '998907778899', 'user_id' => 999002]),
+        ]);
+        $this->postJson('/auth/telegram-phone', [
+            'initData' => $initData,
+            'contactResponse' => $foreignContact,
+        ])->assertUnauthorized();
+        $this->assertNull($user->fresh()->telegram_id);
+
+        // Unknown phone returns 404
+        $unknownContact = $this->signTelegramPayload([
+            'auth_date' => (string) time(),
+            'contact' => json_encode(['phone_number' => '998900000000', 'user_id' => 999001]),
+        ]);
+        $this->postJson('/auth/telegram-phone', [
+            'initData' => $initData,
+            'contactResponse' => $unknownContact,
+        ])->assertNotFound();
+
+        // Own verified contact links telegram_id and authenticates session
+        $ownContact = $this->signTelegramPayload([
+            'auth_date' => (string) time(),
+            'contact' => json_encode(['phone_number' => '998907778899', 'user_id' => 999001]),
+        ]);
+        $this->postJson('/auth/telegram-phone', [
+            'initData' => $initData,
+            'contactResponse' => $ownContact,
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(999001, $user->fresh()->telegram_id);
+    }
+
+    public function test_telegram_bot_contact_webhook_links_user_and_rejects_other_users_contact(): void
+    {
+        $ctx = $this->seedCore();
+        \Illuminate\Support\Facades\Http::fake();
+        config([
+            'services.telegram.bot_token' => 'test_bot_token_123',
+            'services.telegram.webhook_secret' => 'sec_123',
+        ]);
+
+        $user = User::create([
+            'name' => 'Bot Contact User',
+            'username' => 'bot_contact_user',
+            'phone' => '+998903332211',
+            'telegram_id' => null,
+            'role' => User::ROLE_STUDENT,
+            'department_id' => $ctx['deptA']->id,
+            'password' => Hash::make('password'),
+        ]);
+
+        // Someone else's shared contact must not link
+        $this->withHeaders(['X-Telegram-Bot-Api-Secret-Token' => 'sec_123'])
+            ->postJson('/telegram/webhook', [
+                'message' => [
+                    'chat' => ['id' => 888111],
+                    'from' => ['id' => 888111],
+                    'contact' => [
+                        'phone_number' => '+998903332211',
+                        'user_id' => 888222,
+                    ],
+                ],
+            ])->assertOk();
+        $this->assertNull($user->fresh()->telegram_id);
+
+        // User's own contact links account
+        $this->withHeaders(['X-Telegram-Bot-Api-Secret-Token' => 'sec_123'])
+            ->postJson('/telegram/webhook', [
+                'message' => [
+                    'chat' => ['id' => 888111],
+                    'from' => ['id' => 888111],
+                    'contact' => [
+                        'phone_number' => '998903332211',
+                        'user_id' => 888111,
+                    ],
+                ],
+            ])->assertOk();
+        $this->assertSame(888111, $user->fresh()->telegram_id);
+    }
 }

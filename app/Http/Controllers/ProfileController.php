@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\ActivityLogger;
+use App\Support\PhoneNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -25,10 +26,12 @@ class ProfileController extends Controller
     {
         $user = $request->user();
 
+        PhoneNormalizer::mergeIntoRequest($request);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['nullable', 'email', Rule::unique('users', 'email')->ignore($user->id)],
-            'phone' => ['nullable', 'string', 'max:32'],
+            'phone' => ['nullable', 'string', 'regex:/^\+\d{9,15}$/', Rule::unique('users', 'phone')->ignore($user->id)],
             'preferred_lang' => ['required', Rule::in(['uz', 'ru'])],
             'position' => ['nullable', 'string', 'max:255'],
             'academic_degree' => ['nullable', 'string', 'max:128'],

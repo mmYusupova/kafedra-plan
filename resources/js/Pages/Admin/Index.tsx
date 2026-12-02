@@ -31,6 +31,7 @@ export default function AdminIndex({
     const deptForm = useForm({ name_uz: '', name_ru: '', code: '', faculty_name: '' });
     const userForm = useForm({
         name: '',
+        phone: '',
         username: '',
         email: '',
         telegram_id: '',
@@ -125,12 +126,16 @@ export default function AdminIndex({
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();
-                            userForm.post('/admin/users', { onSuccess: () => userForm.reset('name', 'username', 'email', 'telegram_id') });
+                            userForm.post('/admin/users', { onSuccess: () => userForm.reset('name', 'phone', 'username', 'email', 'telegram_id') });
                         }}
                         className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-1 md:grid-cols-4 gap-3"
                     >
                         <input required placeholder={t('admin.fullName')} value={userForm.data.name} onChange={(e) => userForm.setData('name', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-                        <input required placeholder={t('admin.username')} value={userForm.data.username} onChange={(e) => userForm.setData('username', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                        <div>
+                            <input required type="tel" placeholder={t('admin.phone')} value={userForm.data.phone} onChange={(e) => userForm.setData('phone', e.target.value)} className="w-full px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                            {userForm.errors.phone && <p className="text-xs text-rose-600 mt-1">{userForm.errors.phone}</p>}
+                        </div>
+                        <input placeholder={t('admin.username')} value={userForm.data.username} onChange={(e) => userForm.setData('username', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
                         <input placeholder={t('admin.telegramId')} value={userForm.data.telegram_id} onChange={(e) => userForm.setData('telegram_id', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
                         <select value={userForm.data.role} onChange={(e) => userForm.setData('role', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
                             <option value="admin">{t('roles.admin')}</option>
@@ -142,8 +147,10 @@ export default function AdminIndex({
                         <select value={userForm.data.department_id} onChange={(e) => userForm.setData('department_id', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm md:col-span-2">
                             {departments.map((d) => <option key={d.id} value={d.id}>{deptName(d)}</option>)}
                         </select>
-                        <input required type="password" placeholder={t('admin.password')} value={userForm.data.password} onChange={(e) => userForm.setData('password', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-                        <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium">{t('common.add')}</button>
+                        <div className="flex gap-2">
+                            <input required type="password" placeholder={t('admin.password')} value={userForm.data.password} onChange={(e) => userForm.setData('password', e.target.value)} className="w-full px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                            <button type="submit" disabled={userForm.processing} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium shrink-0">{t('common.add')}</button>
+                        </div>
                     </form>
                     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
                         <table className="w-full text-sm text-left">
@@ -161,7 +168,7 @@ export default function AdminIndex({
                                 {users.map((u) => (
                                     <tr key={u.id}>
                                         <td className="px-4 py-3 font-medium">{u.name}</td>
-                                        <td className="px-4 py-3 font-mono text-xs">{u.username}</td>
+                                        <td className="px-4 py-3 font-mono text-xs">{u.phone ?? u.username ?? '-'}</td>
                                         <td className="px-4 py-3 text-xs">{t(`roles.${u.role}`)}</td>
                                         <td className="px-4 py-3 text-xs">{deptName(u.department)}</td>
                                         <td className="px-4 py-3 font-mono text-xs">{u.telegram_id ?? '-'}</td>

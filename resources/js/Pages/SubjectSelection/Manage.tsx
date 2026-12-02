@@ -82,6 +82,7 @@ export default function SubjectSelectionManage({
 
     const studentForm = useForm({
         name: '',
+        phone: '',
         username: '',
         student_code: '',
         course: 3,
@@ -258,19 +259,24 @@ export default function SubjectSelectionManage({
                         <form
                             onSubmit={(e) => {
                                 e.preventDefault();
-                                studentForm.post('/subject-selection/students', { onSuccess: () => studentForm.reset('name', 'username', 'student_code') });
+                                studentForm.post('/subject-selection/students', { onSuccess: () => studentForm.reset('name', 'phone', 'username', 'student_code') });
                             }}
                             className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-2.5"
                         >
                             <h3 className="font-semibold text-sm">{t('subjectSelection.addStudent')}</h3>
                             <input required placeholder={t('subjectSelection.fullName')} value={studentForm.data.name} onChange={(e) => studentForm.setData('name', e.target.value)} className="w-full px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
                             <div className="grid grid-cols-2 gap-2">
-                                <input required placeholder={t('subjectSelection.login')} value={studentForm.data.username} onChange={(e) => studentForm.setData('username', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                                <div className="col-span-2 sm:col-span-1">
+                                    <input required type="tel" placeholder={t('admin.phone')} value={studentForm.data.phone} onChange={(e) => studentForm.setData('phone', e.target.value)} className="w-full px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                                    {studentForm.errors.phone && <p className="text-xs text-rose-600 mt-1">{studentForm.errors.phone}</p>}
+                                </div>
+                                <input required type="password" placeholder={t('admin.password')} value={studentForm.data.password} onChange={(e) => studentForm.setData('password', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                                <input placeholder={t('admin.username')} value={studentForm.data.username} onChange={(e) => studentForm.setData('username', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
                                 <input required placeholder={t('subjectSelection.studentCode')} value={studentForm.data.student_code} onChange={(e) => studentForm.setData('student_code', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
                                 <input type="number" min={1} max={6} value={studentForm.data.course} onChange={(e) => studentForm.setData('course', Number(e.target.value))} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
                                 <input required placeholder={t('subjectSelection.groupShort')} value={studentForm.data.group_name} onChange={(e) => studentForm.setData('group_name', e.target.value)} className="px-3 py-2 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
                             </div>
-                            <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium">{t('common.add')}</button>
+                            <button type="submit" disabled={studentForm.processing} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium">{t('common.add')}</button>
                         </form>
 
                         <form

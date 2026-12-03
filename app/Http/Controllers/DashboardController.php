@@ -81,11 +81,13 @@ class DashboardController extends Controller
             ->limit(4)
             ->get();
 
-        $recentActivities = $this->scopeDepartment(ActivityLog::query(), $user)
-            ->with('user:id,name,role')
-            ->latest()
-            ->limit(8)
-            ->get();
+        $recentActivities = $user->isAdmin()
+            ? $this->scopeDepartment(ActivityLog::query(), $user)
+                ->with('user:id,name,role')
+                ->latest()
+                ->limit(8)
+                ->get()
+            : [];
 
         $recentNotifications = AppNotification::where('user_id', $user->id)
             ->latest()

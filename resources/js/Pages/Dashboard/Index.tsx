@@ -81,6 +81,7 @@ export default function DashboardIndex({
 }: DashboardProps) {
     const { t, i18n } = useTranslation();
     const { auth } = usePage<SharedProps>().props;
+    const isAdmin = auth.user?.role === 'admin';
     const isStaff = ['admin', 'department_head', 'secretary'].includes(auth.user?.role ?? '');
 
     const kpis = [
@@ -182,8 +183,8 @@ export default function DashboardIndex({
                                         {tItem.teacher1?.user?.name}, {tItem.teacher2?.user?.name}
                                     </div>
                                 </div>
-                                <div className="text-xs text-amber-700 dark:text-amber-300 font-medium">
-                                    {tItem.inspection_date}
+                                <div className="text-xs text-amber-700 dark:text-amber-300 font-medium whitespace-nowrap">
+                                    {tItem.inspection_date.slice(0, 10)}
                                 </div>
                             </Link>
                         ))}
@@ -197,7 +198,7 @@ export default function DashboardIndex({
                     <div className="flex items-center justify-between">
                         <h2 className="font-semibold flex items-center gap-2">
                             <Bell className="w-4 h-4 text-rose-500" />
-                            {t('dashboard.recentActivity')}
+                            {isAdmin ? t('dashboard.recentActivity') : t('nav.notifications')}
                         </h2>
                         <Link href="/notifications" className="text-xs text-indigo-600 hover:underline">
                             {t('dashboard.viewAll')}
@@ -214,7 +215,7 @@ export default function DashboardIndex({
                                 <div className="text-slate-500">{i18n.language === 'ru' ? (n.body_ru ?? n.body_uz) : n.body_uz}</div>
                             </Link>
                         ))}
-                        {recentActivities.slice(0, 4).map((a) => (
+                        {isAdmin && recentActivities.slice(0, 4).map((a) => (
                             <Link
                                 key={a.id}
                                 href={entityRoute(a.entity_type, isStaff)}
@@ -226,6 +227,9 @@ export default function DashboardIndex({
                                 <span>{a.created_at.slice(0, 10)}</span>
                             </Link>
                         ))}
+                        {recentNotifications.length === 0 && (!isAdmin || recentActivities.length === 0) && (
+                            <p className="text-sm text-slate-500">{t('common.noData')}</p>
+                        )}
                     </div>
                 </div>
             </div>

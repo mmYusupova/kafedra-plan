@@ -695,4 +695,38 @@ class KafedraProfiTest extends TestCase
             ])->assertOk();
         $this->assertSame(888111, $user->fresh()->telegram_id);
     }
+
+    public function test_dashboard_recent_activities_are_only_visible_to_admin(): void
+    {
+        $ctx = $this->seedCore();
+
+        $admin = User::create([
+            'name' => 'Sys Admin',
+            'username' => 'sysadmin_dash',
+            'phone' => '+998909990002',
+            'role' => User::ROLE_ADMIN,
+            'department_id' => $ctx['deptA']->id,
+            'password' => Hash::make('password'),
+        ]);
+
+        \App\Services\ActivityLogger::log('telegram_login', 'user', $admin->id, null, null, $ctx['deptA']->id);
+
+        // Admin sees recentActivities
+        $this->actingAs($admin)->get('/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Dashboard/Index')
+                ->where('recentActivities', fn ($items) => count($items) > 0)
+            );
+
+        // Head (mudir) and teacher (ustoz) must NOT see recentActivities
+        foreach ([$ctx['head'], $ctx['teacherUser1']] as $nonAdmin) {
+            $this->actingAs($nonAdmin)->get('/dashboard')
+                ->assertOk()
+                ->assertInertia(fn ($page) => $page
+                    ->component('Dashboard/Index')
+                    ->where('recentActivities', fn ($items) => count($items) === 0)
+                );
+        }
+    }
 }
